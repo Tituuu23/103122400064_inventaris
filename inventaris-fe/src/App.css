@@ -4,6 +4,35 @@
   padding: 24px 16px;
   text-align: left;
 }
+.auth-container {
+  max-width: 440px;
+}
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.topbar h1 {
+  margin: 0;
+}
+.user-email {
+  font-size: 0.9rem;
+  opacity: 0.8;
+}
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.auth-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.85rem;
+}
 h1 {
   margin-bottom: 16px;
 }

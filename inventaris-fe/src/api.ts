@@ -1,11 +1,65 @@
-import type { Category, Product, ProductInput } from "./types";
+import type {
+  AuthResponse,
+  AuthUser,
+  Category,
+  Product,
+  ProductInput,
+} from "./types";
 
 const BASE_URL = "http://localhost:3001";
+const TOKEN_KEY = "inventaris_access_token";
+const USER_KEY = "inventaris_user";
 
-async function request<T>(path: string, options?: RequestInit): Promise<T> {
+export class ApiError extends Error {
+  status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
+export const authStorage = {
+  getToken: () => localStorage.getItem(TOKEN_KEY),
+  getUser: (): AuthUser | null => {
+    const raw = localStorage.getItem(USER_KEY);
+    if (!raw) return null;
+    try {
+      return JSON.parse(raw) as AuthUser;
+    } catch {
+      return null;
+    }
+  },
+  save: (auth: AuthResponse) => {
+    localStorage.setItem(TOKEN_KEY, auth.accessToken);
+    localStorage.setItem(USER_KEY, JSON.stringify(auth.user));
+  },
+  clear: () => {
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(USER_KEY);
+  },
+};
+
+async function request<T>(
+  path: string,
+  options?: RequestInit,
+  withAuth = true,
+): Promise<T> {
+  const headers: Record<string, string> = {};
+  if (options?.body) {
+    headers["Content-Type"] = "application/json";
+  }
+  if (withAuth) {
+    const token = authStorage.getToken();
+    if (token) {
+      headers["Authorization"] = `Bearer ${token}`;
+    }
+  }
+
   const res = await fetch(`${BASE_URL}${path}`, {
     ...options,
-    headers: options?.body ? { "Content-Type": "application/json" } : undefined,
+    headers: Object.keys(headers).length > 0 ? headers : undefined,
   });
 
   if (!res.ok) {
@@ -17,7 +71,7 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
     } catch {
       // respons error bukan JSON, pakai pesan bawaan
     }
-    throw new Error(message);
+    throw new ApiError(message, res.status);
   }
 
   if (res.status === 204) return undefined as T;
@@ -31,6 +85,25 @@ interface ProductFilter {
 }
 
 export const api = {
+  register: (email: string, password: string) =>
+    request<AuthResponse>(
+      "/auth/register",
+      {
+        method: "POST",
+        body: JSON.stringify({ email, password }),
+      },
+      false,
+    ),
+  login: (email: string, password: string) =>
+    request<AuthResponse>(
+      "/auth/login",
+      {
+        method: "POST",
+        body: JSON.stringify({ email, password }),
+      },
+      false,
+    ),
+
   getCategories: () => request<Category[]>("/categories"),
   createCategory: (name: string) =>
     request<Category>("/categories", {
