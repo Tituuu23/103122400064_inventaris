@@ -1,8 +1,27 @@
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { ApiError, api, authStorage } from "./api";
-import type { AuthUser, Category, Product, ProductInput } from "./types";
+import type {
+  AiStatus,
+  AnalyzeInventoryResponse,
+  AuthUser,
+  Category,
+  Product,
+  ProductInput,
+} from "./types";
 import "./App.css";
+
+interface ChatMessage {
+  id: number;
+  role: "user" | "assistant";
+  text: string;
+}
+
+const quickPrompts = [
+  "Produk apa saja yang stoknya menipis?",
+  "Berapa total nilai aset inventaris saat ini?",
+  "Kategori mana yang paling banyak produknya?",
+];
 
 const emptyForm: ProductInput = {
   name: "",
@@ -43,6 +62,16 @@ function App() {
   const [newCategory, setNewCategory] = useState("");
   const [error, setError] = useState("");
 
+  const [aiStatus, setAiStatus] = useState<AiStatus | null>(null);
+  const [aiDescLoading, setAiDescLoading] = useState(false);
+  const [aiAnalysis, setAiAnalysis] = useState<AnalyzeInventoryResponse | null>(
+    null,
+  );
+  const [aiAnalyzeLoading, setAiAnalyzeLoading] = useState(false);
+  const [aiQuestion, setAiQuestion] = useState("");
+  const [aiChatLoading, setAiChatLoading] = useState(false);
+  const [chatHistory, setChatHistory] = useState<ChatMessage[]>([]);
+
   const handleLogout = useCallback((message = "") => {
     authStorage.clear();
     setUser(null);
@@ -50,6 +79,10 @@ function App() {
     setProducts([]);
     setForm(emptyForm);
     setEditingId(null);
+    setAiStatus(null);
+    setAiAnalysis(null);
+    setChatHistory([]);
+    setAiQuestion("");
     setError(message);
   }, []);
 
@@ -102,6 +135,10 @@ function App() {
     api
       .getCategories()
       .then(setCategories)
+      .catch(handleApiError);
+    api
+      .getAiStatus()
+      .then(setAiStatus)
       .catch(handleApiError);
   }, [user, handleApiError]);
 
@@ -180,6 +217,70 @@ function App() {
     } catch (err) {
       handleApiError(err);
     }
+  }
+
+  async function handleGenerateDescription() {
+    if (!form.name.trim()) {
+      setError("Isi nama produk terlebih dahulu sebelum membuat deskripsi AI.");
+      return;
+    }
+    setError("");
+    setAiDescLoading(true);
+    try {
+      const selectedCategory = categories.find((c) => c.id === form.categoryId);
+      const res = await api.generateDescription({
+        name: form.name.trim(),
+        sku: form.sku.trim() || undefined,
+        categoryName: selectedCategory?.name,
+        price: form.price > 0 ? form.price : undefined,
+      });
+      setForm((prev) => ({ ...prev, description: res.description }));
+    } catch (err) {
+      handleApiError(err);
+    } finally {
+      setAiDescLoading(false);
+    }
+  }
+
+  async function handleAnalyzeInventory() {
+    setError("");
+    setAiAnalyzeLoading(true);
+    try {
+      const res = await api.analyzeInventory();
+      setAiAnalysis(res);
+    } catch (err) {
+      handleApiError(err);
+    } finally {
+      setAiAnalyzeLoading(false);
+    }
+  }
+
+  async function askAi(questionText: string) {
+    const trimmed = questionText.trim();
+    if (!trimmed) return;
+    setError("");
+    setAiChatLoading(true);
+    setChatHistory((prev) => [
+      ...prev,
+      { id: Date.now(), role: "user", text: trimmed },
+    ]);
+    setAiQuestion("");
+    try {
+      const res = await api.chatAi(trimmed);
+      setChatHistory((prev) => [
+        ...prev,
+        { id: Date.now() + 1, role: "assistant", text: res.answer },
+      ]);
+    } catch (err) {
+      handleApiError(err);
+    } finally {
+      setAiChatLoading(false);
+    }
+  }
+
+  async function handleAiChatSubmit(e: FormEvent) {
+    e.preventDefault();
+    await askAi(aiQuestion);
   }
 
   if (!user) {
@@ -368,7 +469,21 @@ function App() {
             />
           </label>
           <label className="full">
-            Deskripsi
+            <span className="label-row">
+              <span>Deskripsi</span>
+              <button
+                type="button"
+                className="secondary btn-compact"
+                disabled={
+                  aiDescLoading ||
+                  !form.name.trim() ||
+                  aiStatus?.configured === false
+                }
+                onClick={handleGenerateDescription}
+              >
+                {aiDescLoading ? "Membuat..." : "Buat Deskripsi dengan AI"}
+              </button>
+            </span>
             <input
               value={form.description}
               onChange={(e) =>
@@ -387,6 +502,170 @@ function App() {
             )}
           </div>
         </form>
+      </section>
+
+      <section className="card">
+        <div className="ai-header">
+          <div>
+            <h2>Asisten AI Gemini</h2>
+            <p className="muted">
+              Analisis stok otomatis dan tanya jawab langsung berbasis data
+              inventaris Anda.
+            </p>
+          </div>
+          {aiStatus && (
+            <span
+              className={`status-pill ${aiStatus.configured ? "ok" : "warn"}`}
+            >
+              {aiStatus.configured
+                ? `Aktif · ${aiStatus.model}`
+                : "GEMINI_API_KEY belum diisi"}
+            </span>
+          )}
+        </div>
+
+        {aiStatus && !aiStatus.configured && (
+          <div className="notice">
+            Tambahkan <code>GEMINI_API_KEY</code> pada{" "}
+            <code>inventaris-be/.env</code> lalu restart backend untuk
+            mengaktifkan fitur Gemini AI.
+          </div>
+        )}
+
+        <div className="ai-block">
+          <div className="row">
+            <button
+              type="button"
+              disabled={aiAnalyzeLoading || aiStatus?.configured === false}
+              onClick={handleAnalyzeInventory}
+            >
+              {aiAnalyzeLoading
+                ? "Menganalisis stok..."
+                : "Analisis Stok dengan AI"}
+            </button>
+            {aiAnalysis && (
+              <span className="muted">
+                Diperbarui{" "}
+                {new Date(aiAnalysis.generatedAt).toLocaleTimeString("id-ID")}
+              </span>
+            )}
+          </div>
+
+          {aiAnalysis && (
+            <div className="ai-result">
+              <div className="ai-stats">
+                <span className="chip">
+                  Produk: <strong>{aiAnalysis.stats.totalProducts}</strong>
+                </span>
+                <span className="chip">
+                  Total Unit: <strong>{aiAnalysis.stats.totalUnits}</strong>
+                </span>
+                <span className="chip">
+                  Nilai Aset:{" "}
+                  <strong>
+                    {rupiah.format(aiAnalysis.stats.totalInventoryValue)}
+                  </strong>
+                </span>
+                <span className="chip">
+                  Stok Menipis:{" "}
+                  <strong>{aiAnalysis.stats.lowStockCount}</strong>
+                </span>
+              </div>
+
+              <p className="ai-summary">{aiAnalysis.analysis.summary}</p>
+
+              {aiAnalysis.analysis.restockPriorities.length > 0 && (
+                <div className="ai-subsection">
+                  <h3>Prioritas Restock</h3>
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Produk</th>
+                        <th>SKU</th>
+                        <th>Stok / Min</th>
+                        <th>Saran Order</th>
+                        <th>Alasan</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {aiAnalysis.analysis.restockPriorities.map((item) => (
+                        <tr key={`${item.sku}-${item.name}`}>
+                          <td>{item.name}</td>
+                          <td>{item.sku}</td>
+                          <td>
+                            {item.currentStock} / {item.minStock}
+                          </td>
+                          <td>+{item.suggestedOrder}</td>
+                          <td>{item.reason}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              {aiAnalysis.analysis.recommendations.length > 0 && (
+                <div className="ai-subsection">
+                  <h3>Rekomendasi</h3>
+                  <ul className="ai-list">
+                    {aiAnalysis.analysis.recommendations.map((rec, idx) => (
+                      <li key={idx}>{rec}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="ai-block">
+          <h3>Tanya Asisten Inventaris</h3>
+          <div className="chips">
+            {quickPrompts.map((prompt) => (
+              <button
+                key={prompt}
+                type="button"
+                className="secondary btn-compact"
+                disabled={aiChatLoading || aiStatus?.configured === false}
+                onClick={() => askAi(prompt)}
+              >
+                {prompt}
+              </button>
+            ))}
+          </div>
+
+          <form className="row ai-chat-form" onSubmit={handleAiChatSubmit}>
+            <input
+              placeholder="Contoh: Produk apa yang paling mahal atau stoknya habis?"
+              value={aiQuestion}
+              disabled={aiChatLoading || aiStatus?.configured === false}
+              onChange={(e) => setAiQuestion(e.target.value)}
+            />
+            <button
+              type="submit"
+              disabled={
+                aiChatLoading ||
+                !aiQuestion.trim() ||
+                aiStatus?.configured === false
+              }
+            >
+              {aiChatLoading ? "Mengirim..." : "Tanya AI"}
+            </button>
+          </form>
+
+          {chatHistory.length > 0 && (
+            <div className="chat-log">
+              {chatHistory.map((msg) => (
+                <div key={msg.id} className={`chat-bubble ${msg.role}`}>
+                  <strong>
+                    {msg.role === "user" ? "Anda" : "Gemini AI"}:
+                  </strong>
+                  <p>{msg.text}</p>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </section>
 
       <section className="card">

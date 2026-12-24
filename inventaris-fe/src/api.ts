@@ -1,7 +1,12 @@
 import type {
+  AiChatResponse,
+  AiStatus,
+  AnalyzeInventoryResponse,
   AuthResponse,
   AuthUser,
   Category,
+  GenerateDescriptionInput,
+  GenerateDescriptionResponse,
   Product,
   ProductInput,
 } from "./types";
@@ -133,4 +138,20 @@ export const api = {
     }),
   deleteProduct: (id: string) =>
     request<void>(`/products/${id}`, { method: "DELETE" }),
+
+  getAiStatus: () => request<AiStatus>("/ai/status"),
+  generateDescription: (data: GenerateDescriptionInput) =>
+    request<GenerateDescriptionResponse>("/ai/generate-description", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+  analyzeInventory: () =>
+    request<AnalyzeInventoryResponse>("/ai/analyze-inventory", {
+      method: "POST",
+    }),
+  chatAi: (question: string) =>
+    request<AiChatResponse>("/ai/chat", {
+      method: "POST",
+      body: JSON.stringify({ question }),
+    }),
 };

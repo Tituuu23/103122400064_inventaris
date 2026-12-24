@@ -155,6 +155,125 @@ td {
   color: inherit;
   border: none;
 }
+.label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.btn-compact {
+  padding: 4px 10px;
+  font-size: 0.8rem;
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.ai-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.ai-header h2 {
+  margin-bottom: 4px;
+}
+.muted {
+  margin: 0;
+  font-size: 0.85rem;
+  opacity: 0.78;
+}
+.status-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+.status-pill.ok {
+  background: #16a34a26;
+  border: 1px solid #16a34a;
+  color: #4ade80;
+}
+.status-pill.warn {
+  background: #f59e0b26;
+  border: 1px solid #f59e0b;
+  color: #fbbf24;
+}
+.notice {
+  background: #f59e0b1a;
+  border: 1px solid #f59e0b88;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 0.88rem;
+  margin-bottom: 14px;
+}
+.ai-block {
+  padding-top: 12px;
+  margin-top: 12px;
+  border-top: 1px solid #8883;
+}
+.ai-block:first-of-type {
+  padding-top: 0;
+  margin-top: 0;
+  border-top: none;
+}
+.ai-block h3 {
+  margin: 0 0 8px;
+  font-size: 0.95rem;
+}
+.ai-result {
+  margin-top: 12px;
+}
+.ai-stats {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.ai-summary {
+  margin: 0 0 12px;
+  line-height: 1.5;
+}
+.ai-subsection {
+  margin-top: 12px;
+}
+.ai-list {
+  margin: 0;
+  padding-left: 18px;
+  line-height: 1.55;
+}
+.ai-chat-form {
+  margin-top: 10px;
+}
+.ai-chat-form input {
+  flex: 1;
+  min-width: 220px;
+}
+.chat-log {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+.chat-bubble {
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid #8884;
+}
+.chat-bubble.user {
+  background: #2563eb1a;
+  border-color: #2563eb66;
+}
+.chat-bubble.assistant {
+  background: #8881;
+}
+.chat-bubble p {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
+  line-height: 1.5;
+}
 @media (max-width: 640px) {
   .grid {
     grid-template-columns: 1fr;

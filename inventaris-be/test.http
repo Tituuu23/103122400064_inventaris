@@ -60,6 +60,30 @@ Content-Type: application/json
 DELETE {{baseUrl}}/products/{{productId}}
 Authorization: Bearer {{token}}
 
+### --- FITUR GEMINI AI ---
+
+### 9. Cek status konfigurasi Gemini AI
+GET {{baseUrl}}/ai/status
+Authorization: Bearer {{token}}
+
+### 10. Generate deskripsi produk otomatis dengan Gemini AI
+POST {{baseUrl}}/ai/generate-description
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "name": "Teh Botol Sosro 350ml", "sku": "TB-001", "categoryName": "Minuman", "price": 5000 }
+
+### 11. Analisis stok & rekomendasi restock dengan Gemini AI
+POST {{baseUrl}}/ai/analyze-inventory
+Authorization: Bearer {{token}}
+
+### 12. Tanya asisten inventaris Gemini AI
+POST {{baseUrl}}/ai/chat
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "question": "Produk apa saja yang stoknya menipis?" }
+
 ### --- UJI KASUS GAGAL ---
 
 ### G0. Akses tanpa token (harus 401)
