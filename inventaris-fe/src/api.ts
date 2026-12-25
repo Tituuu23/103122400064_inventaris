@@ -11,7 +11,9 @@ import type {
   ProductInput,
 } from "./types";
 
-const BASE_URL = "http://localhost:3001";
+const BASE_URL = (
+  import.meta.env.VITE_API_URL || "http://localhost:3001"
+).replace(/\/+$/, "");
 const TOKEN_KEY = "inventaris_access_token";
 const USER_KEY = "inventaris_user";
 
